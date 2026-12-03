@@ -109,37 +109,6 @@ impl NumberCheckerApp {
         );
         ui.add_space(8.0);
 
-        // Quantidade
-        ui.allocate_ui_with_layout(
-            Vec2::new(ui.available_width(), 38.0),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.label(RichText::new("Quantidade:").size(17.0));
-                let small = Vec2::new(46.0, 38.0);
-                if ui.add(egui::Button::new("−10").min_size(small)).clicked() {
-                    self.change_total(-10);
-                }
-                if ui.add(egui::Button::new("−1").min_size(small)).clicked() {
-                    self.change_total(-1);
-                }
-                ui.add_sized(
-                    Vec2::new(58.0, 38.0),
-                    egui::Label::new(
-                        RichText::new(self.checker.total().to_string())
-                            .size(20.0)
-                            .strong(),
-                    ),
-                );
-                if ui.add(egui::Button::new("+1").min_size(small)).clicked() {
-                    self.change_total(1);
-                }
-                if ui.add(egui::Button::new("+10").min_size(small)).clicked() {
-                    self.change_total(10);
-                }
-            },
-        );
-        ui.add_space(8.0);
-
         // Ações
         ui.horizontal(|ui| {
             let size = Vec2::new(150.0, 42.0);
@@ -160,6 +129,111 @@ impl NumberCheckerApp {
             }
         });
         ui.add_space(4.0);
+    }
+
+    fn setup_screen(&mut self, ui: &mut egui::Ui) {
+        let btn = Vec2::new(58.0, 46.0);
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(24.0);
+                    ui.label(
+                        RichText::new("Number Checker")
+                            .size(30.0)
+                            .strong()
+                            .color(BLUE),
+                    );
+                    ui.add_space(28.0);
+                    ui.label(RichText::new("Quantos números você quer checar?").size(19.0));
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new(self.checker.total().to_string())
+                            .size(56.0)
+                            .strong(),
+                    );
+                    ui.label(
+                        RichText::new(format!("Números de 1 a {}", self.checker.total()))
+                            .size(15.0)
+                            .color(Color32::from_gray(110)),
+                    );
+                    ui.add_space(16.0);
+
+                    let row = |ui: &mut egui::Ui, this: &mut Self, steps: &[i64]| {
+                        let w = steps.len() as f32 * (btn.x + 8.0) - 8.0;
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(w, btn.y),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                for &d in steps {
+                                    let label = if d > 0 {
+                                        format!("+{d}")
+                                    } else {
+                                        format!("−{}", -d)
+                                    };
+                                    let b = egui::Button::new(RichText::new(label).size(18.0))
+                                        .min_size(btn);
+                                    if ui.add(b).clicked() {
+                                        this.change_total(d);
+                                    }
+                                }
+                            },
+                        );
+                    };
+                    row(ui, self, &[-100, -10, -1]);
+                    ui.add_space(8.0);
+                    row(ui, self, &[1, 10, 100]);
+                    ui.add_space(18.0);
+
+                    ui.label(
+                        RichText::new("Atalhos")
+                            .size(15.0)
+                            .color(Color32::from_gray(110)),
+                    );
+                    ui.add_space(4.0);
+                    let presets = [50u32, 100, 200, 500];
+                    let w = presets.len() as f32 * (btn.x + 8.0) - 8.0;
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(w, btn.y),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            for p in presets {
+                                let selected = self.checker.total() == p;
+                                let mut b = egui::Button::new(
+                                    RichText::new(p.to_string()).size(18.0).color(if selected {
+                                        Color32::WHITE
+                                    } else {
+                                        CELL_IDLE_TEXT
+                                    }),
+                                )
+                                .min_size(btn);
+                                if selected {
+                                    b = b.fill(BLUE);
+                                }
+                                if ui.add(b).clicked() {
+                                    self.checker.set_total(p);
+                                    self.save();
+                                }
+                            }
+                        },
+                    );
+                    ui.add_space(32.0);
+
+                    let start = egui::Button::new(
+                        RichText::new("Iniciar conferência")
+                            .size(20.0)
+                            .color(Color32::WHITE),
+                    )
+                    .fill(GREEN)
+                    .corner_radius(CornerRadius::same(10))
+                    .min_size(Vec2::new(260.0, 54.0));
+                    if ui.add(start).clicked() {
+                        self.checker.start();
+                        self.save();
+                    }
+                    ui.add_space(24.0);
+                });
+            });
     }
 
     fn grid(&mut self, ui: &mut egui::Ui) {
@@ -229,7 +303,7 @@ impl NumberCheckerApp {
                     ui.set_max_width(320.0);
                     ui.label(RichText::new("Resetar conferência?").size(20.0).strong());
                     ui.add_space(6.0);
-                    ui.label("Todas as marcações serão apagadas. A quantidade de números continua a mesma.");
+                    ui.label("Todas as marcações serão apagadas e você volta para a tela de escolher a quantidade.");
                     ui.add_space(12.0);
                     let mut close = false;
                     ui.horizontal(|ui| {
@@ -327,6 +401,19 @@ impl NumberCheckerApp {
 impl eframe::App for NumberCheckerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+
+        if !self.checker.started() {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(BG).inner_margin(Margin {
+                    left: SAFE_SIDE,
+                    right: SAFE_SIDE,
+                    top: SAFE_TOP,
+                    bottom: SAFE_BOTTOM,
+                }))
+                .show(ui, |ui| self.setup_screen(ui));
+            self.toast_ui(&ctx);
+            return;
+        }
 
         egui::Panel::top("header")
             .resizable(false)

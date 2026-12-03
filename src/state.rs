@@ -13,6 +13,8 @@ pub struct Checker {
     /// quantidade é reduzida) — eles são ignorados nas contagens e voltam
     /// a valer se a quantidade for aumentada de novo.
     marked: BTreeSet<u32>,
+    /// `false` = ainda na tela de escolher a quantidade.
+    started: bool,
 }
 
 impl Default for Checker {
@@ -26,6 +28,7 @@ impl Checker {
         Self {
             total: total.clamp(MIN_TOTAL, MAX_TOTAL),
             marked: BTreeSet::new(),
+            started: false,
         }
     }
 
@@ -35,6 +38,15 @@ impl Checker {
 
     pub fn set_total(&mut self, total: u32) {
         self.total = total.clamp(MIN_TOTAL, MAX_TOTAL);
+    }
+
+    pub fn started(&self) -> bool {
+        self.started
+    }
+
+    /// Começa a conferência com a quantidade atual.
+    pub fn start(&mut self) {
+        self.started = true;
     }
 
     pub fn is_marked(&self, n: u32) -> bool {
@@ -72,8 +84,10 @@ impl Checker {
         self.marked_count() > 0
     }
 
+    /// Apaga as marcações e volta para a tela de escolher a quantidade.
     pub fn reset(&mut self) {
         self.marked.clear();
+        self.started = false;
     }
 
     pub fn report_text(&self) -> String {
@@ -103,7 +117,12 @@ impl Checker {
     /// ```
     pub fn serialize(&self) -> String {
         let list: Vec<String> = self.marked.iter().map(|n| n.to_string()).collect();
-        format!("total={}\nmarked={}\n", self.total, list.join(","))
+        format!(
+            "total={}\nstarted={}\nmarked={}\n",
+            self.total,
+            u8::from(self.started),
+            list.join(",")
+        )
     }
 
     pub fn deserialize(text: &str) -> Self {
@@ -114,6 +133,8 @@ impl Checker {
                 if let Ok(t) = v.trim().parse::<u32>() {
                     checker.set_total(t);
                 }
+            } else if let Some(v) = line.strip_prefix("started=") {
+                checker.started = v.trim() == "1";
             } else if let Some(v) = line.strip_prefix("marked=") {
                 checker.marked = v
                     .split(',')
@@ -192,9 +213,12 @@ mod tests {
         let mut c = Checker::default();
         c.toggle(1);
         c.toggle(200);
+        c.start();
         c.reset();
         assert_eq!(c.marked_count(), 0);
         assert!(!c.has_any_mark());
+        assert!(!c.started());
+        assert_eq!(c.total(), 200);
     }
 
     #[test]
@@ -202,8 +226,17 @@ mod tests {
         let mut c = Checker::new(300);
         c.toggle(1);
         c.toggle(250);
+        c.start();
         let back = Checker::deserialize(&c.serialize());
         assert_eq!(back, c);
+    }
+
+    #[test]
+    fn starts_on_setup_screen() {
+        let c = Checker::default();
+        assert!(!c.started());
+        // arquivo da versão anterior (sem "started") abre na tela inicial
+        assert!(!Checker::deserialize("total=50\nmarked=1,2").started());
     }
 
     #[test]

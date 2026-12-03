@@ -6,13 +6,13 @@ Publicado por **BWSmartApps** (bwsmartapps@gmail.com).
 
 ## Funções
 
-- Grade com os números de 1 até a quantidade escolhida (padrão **200**).
+- Tela inicial para escolher quantos números checar antes de começar (padrão **200**): botões −100, −10, −1, +1, +10, +100 (de 1 a 9999) e atalhos 50, 100, 200 e 500.
+- Grade com os números de 1 até a quantidade escolhida.
 - Tocar num número marca o número em verde. Tocar de novo desmarca.
 - Contador no topo: `Marcados: X / N` e `Faltam: Y`, com barra de progresso.
-- Quantidade ajustável com os botões −10, −1, +1 e +10 (de 1 a 9999). Ao diminuir a quantidade, as marcações acima do novo limite ficam guardadas e voltam se você aumentar de novo.
 - **Relatório** com os números faltantes em ordem crescente e botão **Copiar texto**.
-- **Resetar** apaga todas as marcações (pede confirmação antes).
-- As marcações ficam salvas automaticamente quando você fecha o app.
+- **Resetar** apaga todas as marcações e volta para a tela de escolher a quantidade (pede confirmação antes).
+- A conferência fica salva automaticamente. Se você fechar o app no meio, ele reabre direto na grade, com as marcações.
 
 Exemplo de relatório:
 
