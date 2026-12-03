@@ -1,0 +1,93 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Rust e alvos Android
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Testes
+        run: cargo test
+
+      - name: Configurar Android SDK/NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/26.3.11579264" >> "$GITHUB_ENV"
+
+      - name: Instalar cargo-apk
+        run: cargo install cargo-apk --locked
+
+      # Chave de assinatura: usa o secret ANDROID_KEYSTORE_BASE64 (+ ANDROID_KEYSTORE_PASSWORD)
+      # se existir. Senão, usa uma chave guardada no cache do Actions (criada na primeira vez).
+      - name: Restaurar chave do cache
+        id: ks-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.number-checker-keystore
+          key: number-checker-keystore-v1
+
+      - name: Preparar chave de assinatura
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ~/.number-checker-keystore
+          KS=~/.number-checker-keystore/release.keystore
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$KS"
+            PASS="$KS_PASS"
+          else
+            PASS="numberchecker"
+            if [ ! -f "$KS" ]; then
+              keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 \
+                -alias numberchecker -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass "$PASS" -keypass "$PASS" \
+                -dname "CN=BWSmartApps, O=BWSmartApps, C=BR"
+            fi
+          fi
+          echo "CARGO_APK_RELEASE_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+
+      - name: Gerar APK
+        run: cargo apk build --release
+
+      - name: Localizar APK
+        id: apk
+        run: |
+          APK=$(find target/release/apk -maxdepth 1 -name '*.apk' | head -n 1)
+          test -n "$APK"
+          cp "$APK" NumberChecker.apk
+          ls -la NumberChecker.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NumberChecker-apk
+          path: NumberChecker.apk
+
+      - name: Publicar release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Number Checker v1.0.${{ github.run_number }}
+          body: APK do Number Checker gerado automaticamente a partir do commit ${{ github.sha }}.
+          files: NumberChecker.apk
