@@ -70,13 +70,14 @@ jobs:
       - name: Gerar APK
         run: cargo apk build --release --lib
 
-      - name: Localizar APK
-        id: apk
+      - name: Localizar e verificar APK
         run: |
-          APK=$(find target/release/apk -maxdepth 1 -name '*.apk' | head -n 1)
-          test -n "$APK"
+          ls -la target/release/apk/
+          APK=target/release/apk/NumberChecker.apk
+          test -f "$APK"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BT/apksigner" verify --verbose "$APK"
           cp "$APK" NumberChecker.apk
-          ls -la NumberChecker.apk
 
       - uses: actions/upload-artifact@v4
         with:
