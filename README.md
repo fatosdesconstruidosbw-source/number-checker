@@ -60,7 +60,7 @@ cargo run --example desktop     # versão desktop, só para testar a interface n
 # APK (precisa de Android SDK + NDK configurados)
 rustup target add aarch64-linux-android armv7-linux-androideabi
 cargo install cargo-apk
-cargo apk build --release
+cargo apk build --release --lib
 ```
 
 Estrutura:
