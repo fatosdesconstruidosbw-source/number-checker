@@ -9,14 +9,7 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-# Versão desktop só para testes: cargo run --features desktop
-[[bin]]
-name = "number_checker_desktop"
-path = "src/main.rs"
-required-features = ["desktop"]
-
-[features]
-desktop = []
+# Versão desktop só para testes: cargo run --example desktop
 
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "android-native-activity", "x11"] }

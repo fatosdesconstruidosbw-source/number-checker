@@ -55,7 +55,7 @@ base64 -w0 release.keystore   # conteúdo do secret ANDROID_KEYSTORE_BASE64
 
 ```bash
 cargo test                      # testes da lógica
-cargo run --features desktop    # versão desktop, só para testar a interface no computador
+cargo run --example desktop     # versão desktop, só para testar a interface no computador
 
 # APK (precisa de Android SDK + NDK configurados)
 rustup target add aarch64-linux-android armv7-linux-androideabi
